@@ -181,16 +181,20 @@
       <section class="panel" aria-labelledby="results-title">
         <header class="panel-head"><h2 id="results-title">排课方案</h2><small id="results-summary" aria-live="polite"></small></header>
         <div class="panel-body">
+          <p class="starter" id="confirm-success" role="status" hidden></p>
           <div class="starter" id="result-placeholder"><h3>先选课程和老师，再设置每段的节奏</h3><p>例如寒假连排 5 天，春季固定在每周日。可以点「填入示例」试排一遍。</p></div>
           <div id="result-content" hidden>
             <p class="message" id="result-warning" hidden></p>
             <div class="result-options" id="options" aria-label="选择方案"></div>
             <div id="plan-detail" hidden>
+              <div class="footer-actions"><button type="button" class="btn primary" id="confirm-plan">确认并加入课表</button><button type="button" class="btn" id="save-draft">保存到待确认草稿</button></div>
+              <small>确认后占用该老师的上课时段，课次保存在当前浏览器。</small>
+              <p class="message" role="alert" id="confirm-error" hidden></p>
               <div class="week-title"><div><strong id="week-range"></strong> <small>绿底为新课，蓝底为相关已有课</small></div><div class="week-buttons"><button type="button" class="btn" id="prev-week">上周</button><button type="button" class="btn" id="next-week">下周</button></div></div>
               <div class="week" id="week" aria-label="排课周历"></div>
               <details><summary id="session-heading">查看各段上课日期</summary><ul id="plan-sessions" class="item-list"></ul></details>
               <details id="grade-overlap" hidden><summary>查看本方案的同年级重叠</summary><ul id="grade-overlap-list" class="item-list"></ul></details>
-              <div class="footer-actions"><small id="ranking"></small><button type="button" class="btn primary" id="save-draft">保存到待确认草稿</button></div>
+              <div class="footer-actions"><small id="ranking"></small></div>
             </div>
             <details id="conflict-block" hidden><summary id="conflict-heading"></summary><ul class="item-list" id="conflicts"></ul></details>
           </div>
@@ -534,13 +538,17 @@ if (typeof module !== 'undefined') module.exports = Scheduler;
 if (typeof module !== 'undefined') module.exports = CourseCalendar;
 </script>
 <script>(() => {
-  const { records } = JSON.parse(document.getElementById('record-data').textContent);
+  const { records: baseRecords } = JSON.parse(document.getElementById('record-data').textContent);
   const $ = id => document.getElementById(id);
   const form = $('schedule-form');
   const formSegments = $('segments');
   const draftKey = 'puhui-scheduling-drafts-v1';
   const { weekdays, dayNumber, shortDate, rangeLabel } = CourseCalendar;
-  const periods = CourseCalendar.periods(records);
+  let records = baseRecords;
+  let periods = CourseCalendar.periods(records);
+  let teachers = [];
+  let confirmedDatabase;
+  let submissionNumber = 0;
   const grades = ['初一', '初二', '初三', '高一', '高二', '高三'];
   const state = { result: null, selected: 0, week: 0, period: periods.find(item => item.name === '寒假') ?? periods[0], month: '', drafts: [], storageIssue: false };
 
@@ -562,6 +570,60 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     } catch {
       state.storageIssue = true;
     }
+  }
+
+  function openConfirmedDatabase() {
+    if (!confirmedDatabase) {
+      confirmedDatabase = new Promise((resolve, reject) => {
+        const request = window.indexedDB.open('puhui-confirmed-schedule', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('schedule');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      }).catch(error => {
+        confirmedDatabase = undefined;
+        throw error;
+      });
+    }
+    return confirmedDatabase;
+  }
+
+  async function readConfirmedLessons(update) {
+    const database = await openConfirmedDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('schedule', update ? 'readwrite' : 'readonly');
+      const schedule = transaction.objectStore('schedule');
+      const request = schedule.get('lessons');
+      let lessons;
+      let rejection;
+      transaction.oncomplete = () => resolve(lessons);
+      transaction.onabort = () => reject(rejection ?? transaction.error);
+      request.onsuccess = () => {
+        try {
+          lessons = request.result ?? [];
+          if (!Array.isArray(lessons)) throw new Error('课表数据无法读取。');
+          if (update) {
+            lessons = update(lessons);
+            schedule.put(lessons, 'lessons');
+          }
+        } catch (error) {
+          rejection = error;
+          transaction.abort();
+        }
+      };
+    });
+  }
+
+  function applyConfirmedLessons(lessons) {
+    if (baseRecords.length + lessons.length <= records.length) return;
+    records = [...baseRecords, ...lessons].sort((left, right) => left.date.localeCompare(right.date));
+    periods = CourseCalendar.periods(records);
+    state.period = periods.find(item => item.name === state.period?.name) ?? periods[0];
+    updateRecordControls();
+    invalidateResult();
+  }
+
+  async function refreshConfirmedLessons() {
+    applyConfirmedLessons(await readConfirmedLessons());
   }
 
   function sessionSummary(sessions) {
@@ -664,6 +726,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     $('grade-overlap').hidden = !plan.gradeConflictCount;
     $('grade-overlap').open = false;
     $('grade-overlap-list').replaceChildren(...plan.gradeClashes.map(item => make('li', `${item.date} ${item.start}–${item.end} · ${item.grade}${item.subject} · ${item.teacher}`)));
+    $('confirm-error').hidden = true;
     renderWeek();
     if (moveToResults) $('results-title').scrollIntoView({ block: 'nearest' });
   }
@@ -732,6 +795,49 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function confirmPlan() {
+    const result = state.result;
+    const plan = result?.plans[state.selected];
+    const button = $('confirm-plan');
+    if (!plan || button.disabled) return;
+    const { request, segments } = result;
+    const { grade, subject, teacher, avoidGrade } = request;
+    const teacherName = Scheduler.normalizeTeacher(teacher);
+    const lessons = plan.segments.flatMap((sessions, index) => sessions.map(session => ({
+      ...session, grade, subject, teacher, segment: segments[index].name
+    })));
+    const error = $('confirm-error');
+    let conflict;
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const confirmed = await readConfirmedLessons(previous => {
+        // 在保存事务里核对最新课表，两个标签页也不能同时确认撞课方案。
+        conflict = [...baseRecords, ...previous].find(item =>
+          (Scheduler.normalizeTeacher(item.teacher) === teacherName || (avoidGrade && item.grade === grade)) &&
+          lessons.some(lesson => lesson.date === item.date && lesson.start < item.end && lesson.end > item.start));
+        if (conflict) throw new Error('课表已更新。');
+        return [...previous, ...lessons];
+      });
+      applyConfirmedLessons(confirmed);
+      const success = $('confirm-success');
+      const link = make('a', '查看已有课表');
+      link.href = '#records';
+      success.replaceChildren(`${grade}${subject} · ${teacher}的 ${lessons.length} 节课已加入课表。可修改年级继续排课。 `, link);
+      success.hidden = false;
+      $('result-placeholder').hidden = true;
+      $('results-summary').textContent = '已确认，可继续排课';
+      form.elements.grade.focus();
+    } catch {
+      error.textContent = conflict
+        ? `课表已更新。${conflict.date} ${conflict.start}–${conflict.end} 已有${conflict.grade}${conflict.subject}（${conflict.teacher}），请重新生成方案。`
+        : '当前浏览器无法保存已确认课次，请重试。';
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function saveDraft() {
@@ -906,14 +1012,27 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     $('calendar-content').replaceChildren(weekly ? weekSchedule(groups) : timeline(groups, period, period.segments.length > 1));
   }
 
-  $('base-status').textContent = `${records.length} 条已有课次`;
-  const teachers = Array.from(new Set(records.map(item => item.teacher)));
-  $('teachers').replaceChildren(...teachers.map(teacher => make('option', teacher)));
-  $('record-teacher').append(...teachers.map(teacher => make('option', teacher)));
-  $('record-grade').append(...grades.map(grade => make('option', grade)));
-  $('calendar-periods').replaceChildren(...periods.map(makePeriodButton));
+  function updateRecordControls() {
+    $('base-status').textContent = `${records.length} 条已有课次`;
+    $('records-range').textContent = `${records[0].date} 至 ${records.at(-1).date} · ${records.length} 节课`;
+    teachers = Array.from(new Set(records.map(item => item.teacher)));
+    $('teachers').replaceChildren(...teachers.map(teacher => make('option', teacher)));
+    const teacherFilter = $('record-teacher');
+    const selectedTeacher = teacherFilter.value;
+    teacherFilter.replaceChildren(teacherFilter.options[0], ...teachers.map(teacher => make('option', teacher)));
+    teacherFilter.value = selectedTeacher;
+    $('calendar-periods').replaceChildren(...periods.map(makePeriodButton));
+    renderCurrentView();
+  }
 
-  window.addEventListener('hashchange', renderCurrentView);
+  $('record-grade').append(...grades.map(grade => make('option', grade)));
+  window.addEventListener('hashchange', () => {
+    renderCurrentView();
+    if (window.location.hash === '#records') refreshConfirmedLessons().catch(() => {});
+  });
+  window.addEventListener('focus', () => {
+    if (window.location.hash === '#records') refreshConfirmedLessons().catch(() => {});
+  });
   for (const id of ['record-grade', 'record-teacher', 'record-search']) $(id).addEventListener('input', renderRecords);
   $('export-records').addEventListener('click', () => {
     const rows = records.map(item => [item.date, item.start, item.end, item.grade, item.subject, item.teacher, item.segment]);
@@ -921,6 +1040,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   });
   $('prev-week').addEventListener('click', () => { state.week -= 7; renderWeek(); });
   $('next-week').addEventListener('click', () => { state.week += 7; renderWeek(); });
+  $('confirm-plan').addEventListener('click', confirmPlan);
   $('save-draft').addEventListener('click', saveDraft);
   $('example').addEventListener('click', fillExample);
   $('teacher-entry-action').addEventListener('click', () => {
@@ -943,17 +1063,42 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     if (!state.result) return;
     state.result = null;
     $('result-content').hidden = true;
+    $('options').replaceChildren();
     $('result-placeholder').hidden = false;
     $('results-summary').textContent = '条件已修改，请重新生成';
   }
-  form.addEventListener('input', invalidateResult);
+  form.addEventListener('input', () => {
+    if (!$('confirm-success').hidden) {
+      $('confirm-success').hidden = true;
+      $('result-placeholder').hidden = false;
+      $('results-summary').textContent = '条件已修改，请重新生成';
+    }
+    invalidateResult();
+  });
   $('toggle-segment').addEventListener('click', invalidateResult);
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
+    const submission = ++submissionNumber;
+    const error = $('form-error');
+    invalidateResult();
+    error.hidden = true;
+    $('results-summary').textContent = '正在核对课表';
+    $('confirm-success').hidden = true;
+    $('result-placeholder').hidden = false;
+    try {
+      await refreshConfirmedLessons();
+    } catch {
+      if (submission !== submissionNumber) return;
+      invalidateResult();
+      error.textContent = '无法读取当前浏览器已确认的课次，请重试后再排课。';
+      error.hidden = false;
+      $('results-summary').textContent = '';
+      return;
+    }
+    if (submission !== submissionNumber) return;
     const formData = new FormData(form);
     const request = { teacher: formData.get('teacher').trim(), grade: formData.get('grade'), subject: formData.get('subject').trim(), avoidGrade: formData.has('avoid-grade') };
     const segments = Array.from(formSegments.children, readSegment);
-    const error = $('form-error');
     try {
       if (!request.grade || !request.subject) throw new Error('请填写年级和科目。');
       state.result = { ...Scheduler.solve(segments, records, request), segments, request };
@@ -963,11 +1108,13 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
       invalidateResult();
       error.textContent = failure instanceof Error ? failure.message : '生成失败，请检查输入后重试。';
       error.hidden = false;
+      $('results-summary').textContent = '';
     }
   });
   addSegment({});
   loadDrafts();
-  renderCurrentView();
+  updateRecordControls();
+  refreshConfirmedLessons().catch(() => {});
   document.documentElement.setAttribute('data-app-ready', '');
 })();
 </script>
