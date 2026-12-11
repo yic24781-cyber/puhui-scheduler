@@ -40,7 +40,10 @@
   .panel-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--line); }
   .panel-body { padding:14px 16px; }
   .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
-  .course-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .course-fields { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+  .teacher-entry { display:grid; gap:4px; min-width:0; }
+  .teacher-entry-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; }
+  .teacher-entry-action { border:0; padding:0; background:transparent; color:var(--forest); font-size:12px; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
   label { display:grid; gap:4px; min-width:0; font-size:13px; color:var(--muted); }
   input:not([type='checkbox']), select { width:100%; padding:7px 8px; height:36px; border:1px solid #bdcec5; border-radius:6px; background:#fff; }
   input[type='checkbox'] { accent-color:var(--forest); width:15px; height:15px; margin:0; }
@@ -161,7 +164,10 @@
           <div class="form-grid course-fields">
             <label>年级<select name="grade" required><option value="">请选择</option><option>初一</option><option>初二</option><option>初三</option><option>高一</option><option>高二</option><option>高三</option></select></label>
             <label>科目<input name="subject" list="subjects" maxlength="25" required></label>
-            <label>授课老师<input name="teacher" list="teachers" maxlength="35" required></label>
+            <div class="teacher-entry">
+              <div class="teacher-entry-heading"><label for="teacher-name">授课老师</label><button type="button" class="teacher-entry-action" id="teacher-entry-action" aria-controls="teacher-name">录入新老师</button></div>
+              <input id="teacher-name" name="teacher" list="teachers" placeholder="选择或输入姓名" maxlength="35" required>
+            </div>
           </div>
           <datalist id="subjects"><option>数学</option><option>物理</option><option>化学</option><option>英语</option><option>生物</option></datalist>
           <datalist id="teachers"></datalist>
@@ -656,9 +662,18 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     if (plans.length) selectPlan(0, true);
   }
 
+  function setTeacherEntryMode(newTeacher) {
+    const input = form.elements.teacher;
+    if (newTeacher) input.removeAttribute('list');
+    else input.setAttribute('list', 'teachers');
+    input.placeholder = newTeacher ? '输入新老师姓名' : '选择或输入姓名';
+    $('teacher-entry-action').textContent = newTeacher ? '使用已有名单' : '录入新老师';
+  }
+
   function fillExample() {
     form.elements.grade.value = '高一';
     form.elements.subject.value = '数学';
+    setTeacherEntryMode(false);
     form.elements.teacher.value = '程玲海';
     form.elements['avoid-grade'].checked = false;
     formSegments.replaceChildren();
@@ -872,6 +887,17 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   $('next-week').addEventListener('click', () => { state.week += 7; renderWeek(); });
   $('save-draft').addEventListener('click', saveDraft);
   $('example').addEventListener('click', fillExample);
+  $('teacher-entry-action').addEventListener('click', () => {
+    const input = form.elements.teacher;
+    const newTeacher = input.hasAttribute('list');
+    const currentName = Scheduler.normalizeTeacher(input.value);
+    if (newTeacher && teachers.some(teacher => Scheduler.normalizeTeacher(teacher) === currentName)) {
+      input.value = '';
+      invalidateResult();
+    }
+    setTeacherEntryMode(newTeacher);
+    input.focus();
+  });
   $('toggle-segment').addEventListener('click', () => {
     if (formSegments.children.length === 2) formSegments.lastElementChild.remove();
     else addSegment({ name: '春季', pattern: 'weekly', weekday: 6 });
