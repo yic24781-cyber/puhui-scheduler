@@ -1051,28 +1051,59 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     return view;
   }
 
-  function renderRecords() {
-    const period = state.period;
-    if (!period) return;
+  function renderRecords(preferMatchingPeriod = false) {
+    if (!state.period) return;
     const grade = $('record-grade').value;
     const teacher = $('record-teacher').value;
     const query = $('record-search').value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
-    const matching = records.filter(item => {
-      if (!period.segments.includes(item.segment) || (grade && item.grade !== grade) || (teacher && item.teacher !== teacher)) return false;
+    const filtered = records.filter(item => {
+      if ((grade && item.grade !== grade) || (teacher && item.teacher !== teacher)) return false;
       const searchText = [item.date, `${item.grade}${item.subject}`, item.segment, item.teacher].join(' ').toLowerCase();
       return query.every(word => searchText.includes(word));
     });
+    const periodCounts = new Map(periods.map(period => [period.name,
+      filtered.filter(item => period.segments.includes(item.segment)).length]));
+    if (preferMatchingPeriod && !periodCounts.get(state.period.name)) {
+      const mostMatches = periods.reduce((best, period) =>
+        periodCounts.get(period.name) > periodCounts.get(best.name) ? period : best, state.period);
+      state.period = mostMatches;
+    }
+    const period = state.period;
+    const matching = filtered.filter(item => period.segments.includes(item.segment));
     const weekly = period.mode === 'week';
     const selectedRows = state.month && weekly ? matching.filter(item => item.date.startsWith(state.month)) : matching;
-    for (const button of $('calendar-periods').children) button.setAttribute('aria-pressed', String(button.dataset.period === period.name));
+    for (const [index, button] of Array.from($('calendar-periods').children).entries()) {
+      const phase = periods[index];
+      button.setAttribute('aria-pressed', String(phase.name === period.name));
+      const dates = rangeLabel(phase.start, phase.end);
+      button.querySelector('small').textContent = grade || teacher || query.length ? `${dates} · ${periodCounts.get(phase.name)} 节` : dates;
+    }
     $('calendar-title').textContent = `${period.name} · ${weekly ? '每周安排' : '排期时间轴'}`;
     $('calendar-range').textContent = rangeLabel(period.start, period.end);
-    $('record-count').textContent = selectedRows.length ? `当前显示 ${selectedRows.length} 节课` : '当前条件下没有课次';
+    $('record-count').textContent = `当前显示 ${selectedRows.length} 节课`;
     const months = $('calendar-months');
     months.hidden = !weekly;
     months.replaceChildren(...(weekly ? [{ key: '', label: '全部月份' }, ...CourseCalendar.spans(period.start, period.end)].map(makeMonthButton) : []));
     if (!selectedRows.length) {
-      $('calendar-content').replaceChildren();
+      const notice = make('div', undefined, 'starter');
+      const label = matching.length ? '所选月份没有符合条件的课次。' : `「${period.name}」阶段下没有符合条件的课次。`;
+      notice.append(make('p', label));
+      const otherPeriods = periods.filter(item => item.name !== period.name && periodCounts.get(item.name));
+      if (otherPeriods.length) {
+        const actions = make('div', undefined, 'form-actions');
+        for (const item of otherPeriods) {
+          const button = make('button', `查看${item.name}（${periodCounts.get(item.name)} 节）`, 'btn');
+          button.type = 'button';
+          button.addEventListener('click', () => {
+            const tab = Array.from($('calendar-periods').children).find(button => button.dataset.period === item.name);
+            tab?.click();
+            tab?.focus();
+          });
+          actions.append(button);
+        }
+        notice.append(actions);
+      }
+      $('calendar-content').replaceChildren(notice);
       return;
     }
     const groups = CourseCalendar.groups(matching, period.mode);
@@ -1145,7 +1176,11 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   window.addEventListener('focus', () => {
     if (window.location.hash === '#records') refreshConfirmedLessons().catch(() => {});
   });
-  for (const id of ['record-grade', 'record-teacher', 'record-search']) $(id).addEventListener('input', renderRecords);
+  $('record-grade').addEventListener('input', () => {
+    state.month = '';
+    renderRecords(true);
+  });
+  for (const id of ['record-teacher', 'record-search']) $(id).addEventListener('input', () => renderRecords());
   $('export-records').addEventListener('click', () => {
     const rows = records.map(item => [item.date, item.start, item.end, item.grade, item.subject, item.teacher, item.segment]);
     downloadCsv([['日期', '开始', '结束', '年级', '科目', '老师', '阶段'], ...rows], '已有课表明细.csv');
