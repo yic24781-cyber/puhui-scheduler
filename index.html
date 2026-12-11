@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>普惠排课助手</title>
+<style>
+  :root { color-scheme: light; --ink:#142b25; --muted:#4e655e; --forest:#185445; --line:#d5e0db; --mist:#e9f3ef; --paper:#fff; --bg:#f2f6f4; --alert:#873f28; --warn:#fff3eb; --blue:#e9eef8; }
+  *, *::before, *::after { box-sizing:border-box; }
+  body { margin:0; min-width:300px; color:var(--ink); background:var(--bg); font:15px/1.5 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  main, .nav-inner { width:min(100% - 44px,1280px); margin-inline:auto; }
+  h1,h2,h3,h4,p { margin:0; }
+  h1 { font-size:clamp(30px,4vw,42px); line-height:1.12; letter-spacing:-.04em; }
+  h2 { font-size:21px; line-height:1.3; letter-spacing:-.025em; }
+  h3 { font-size:16px; }
+  small,.secondary { color:var(--muted); }
+  small { font-size:13px; }
+  button, input, select { font:inherit; color:inherit; }
+  button, .download { cursor:pointer; }
+  :focus-visible { outline:2px solid #276d56; outline-offset:3px; }
+  [hidden] { display:none !important; }
+  .top { background:#13382e; color:white; }
+  .nav-inner { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-block:7px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; }
+  .brand-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:8px; background:#d1eadb; color:#1b4f3e; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; }
+  .tab { display:inline-block; background:transparent; border:0; color:#dfede7; padding:7px 12px; border-radius:7px; text-decoration:none; }
+  .tab[aria-current='page'], html:not([data-app-ready]) .tab[href='#records'] { background:#315a4d; color:white; }
+  main > [data-panel] { display:none; scroll-margin-top:100px; }
+  main > [data-panel]:target,
+  main:not(:has(> [data-panel]:target)) > #records { display:block; }
+  html[data-app-ready] .preview-message, html:not([data-app-ready]) .requires-script { display:none; }
+  .intro { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin:30px 0 20px; }
+  .intro p { color:var(--muted); margin-top:8px; }
+  .base-status { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:8px; background:var(--paper); padding:8px 11px; color:var(--muted); font-size:13px; }
+  .base-status::before { content:''; width:8px; height:8px; flex:none; border-radius:50%; background:#40856b; }
+  .workspace { display:grid; grid-template-columns:minmax(324px,.95fr) minmax(0,1.4fr); gap:17px; align-items:start; margin-bottom:30px; }
+  .panel { background:var(--paper); border:1px solid var(--line); border-radius:13px; min-width:0; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .panel-body { padding:14px 16px; }
+  .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
+  .course-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  label { display:grid; gap:4px; min-width:0; font-size:13px; color:var(--muted); }
+  input:not([type='checkbox']), select { width:100%; padding:7px 8px; height:36px; border:1px solid #bdcec5; border-radius:6px; background:#fff; }
+  input[type='checkbox'] { accent-color:var(--forest); width:15px; height:15px; margin:0; }
+  .check { display:flex; gap:8px; align-items:center; padding-block:3px; }
+  .segment-list { display:grid; gap:10px; margin-top:12px; }
+  fieldset { min-width:0; margin:0; padding:10px; border:1px solid var(--line); border-radius:9px; background:#f7faf8; }
+  legend { padding:0 5px; color:var(--forest); font-weight:700; }
+  .segment-tail { margin-top:10px; display:grid; gap:6px; }
+  .date-help { overflow-wrap:anywhere; }
+  .form-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:13px; }
+  .btn,.download { display:inline-block; border-radius:7px; border:1px solid #bccdc3; padding:7px 11px; background:#fff; font-weight:650; font-size:13px; text-decoration:none; color:var(--ink); }
+  .btn:hover,.download:hover { background:var(--mist); }
+  .primary { background:var(--forest); color:#fff; border-color:var(--forest); }
+  .primary:hover { background:#103e32; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .message { margin-top:10px; padding:8px 10px; background:var(--warn); color:var(--alert); border-radius:6px; }
+  .status { margin-top:8px; color:var(--forest); }
+  .starter { background:var(--mist); border-radius:9px; padding:13px; display:grid; gap:4px; }
+  .starter p { color:var(--muted); }
+  .result-options { display:grid; gap:6px; margin-bottom:14px; }
+  .candidate { display:flex; align-items:center; gap:8px; text-align:left; width:100%; background:#fff; padding:8px 9px; border:1px solid var(--line); border-radius:7px; }
+  .candidate[aria-pressed='true'] { background:var(--mist); border-color:var(--forest); }
+  .candidate strong { flex:none; color:var(--forest); font-size:13px; }
+  .candidate span { overflow-wrap:anywhere; }
+  .candidate small { margin-left:auto; flex:none; }
+  .candidate small.has-clash { color:var(--alert); }
+  .week-title,.footer-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; }
+  .week-title { margin-bottom:7px; }
+  .week-buttons { display:flex; gap:4px; }
+  .week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+  .week-day { min-height:104px; padding:5px; border:1px solid var(--line); border-radius:6px; min-width:0; background:#fafcfb; }
+  .week-day h4 { font-size:12px; margin-bottom:5px; }
+  .event { background:var(--blue); border-radius:4px; color:#334966; display:grid; gap:1px; padding:4px; margin-bottom:4px; font-size:11px; overflow-wrap:anywhere; }
+  .event.proposed { background:var(--mist); color:var(--forest); }
+  .event b { font-size:12px; }
+  .footer-actions { margin-top:10px; }
+  details { margin-top:12px; }
+  summary { cursor:pointer; color:var(--forest); font-weight:650; }
+  .item-list { display:grid; gap:6px; margin:8px 0; padding-left:22px; }
+  .filters { display:grid; grid-template-columns:1fr 1fr 2fr; gap:8px; }
+  .period-switch { display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:7px; margin-bottom:17px; }
+  .period-button { display:grid; gap:2px; padding:9px 11px; background:#f7faf8; border:1px solid var(--line); border-radius:7px; text-align:left; }
+  .period-button[aria-pressed='true'] { border-color:var(--forest); background:var(--mist); box-shadow:inset 0 -3px var(--forest); }
+  .period-button strong { font-size:16px; }
+  .calendar-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 12px; margin:20px 0 10px; }
+  .calendar-heading p { color:var(--muted); font-size:13px; }
+  .range-track { position:relative; height:14px; border-radius:3px; border:1px solid var(--line); background:repeating-linear-gradient(90deg,#eff4f0 0 calc(var(--week-width) - 1px),#dce8e0 calc(var(--week-width) - 1px) var(--week-width)); }
+  .range-track span { position:absolute; top:1px; bottom:1px; min-width:2px; border-radius:2px; background:var(--course-color, #2c6651); }
+  .range-axis { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:12px; padding-bottom:5px; }
+  .range-line { display:grid; grid-template-columns:minmax(130px,.31fr) minmax(0,1fr); gap:8px 16px; padding:9px 0; align-items:start; border-top:1px solid var(--line); }
+  .range-label { display:grid; gap:2px; }
+  .range-label b { color:var(--ink); }
+  .range-dates { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .range-dates span { background:var(--mist); color:#255443; font-size:12px; border-radius:4px; padding:2px 5px; }
+  .month-axis { display:flex; align-items:stretch; gap:5px; flex-wrap:wrap; margin-top:6px; }
+  .month-button { flex:1 0 66px; text-align:center; padding:6px 8px; background:#edf3ef; border:1px solid var(--line); border-radius:5px; font-size:13px; }
+  .month-button[aria-pressed='true'] { background:var(--forest); border-color:var(--forest); color:#fff; }
+  .weekly-lanes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr)); gap:9px; margin-top:10px; }
+  .weekday-lane { padding:9px; background:#f5f8f6; border:1px solid var(--line); border-radius:7px; min-width:0; }
+  .weekday-lane h4 { color:var(--forest); padding-bottom:6px; }
+  .recurring-card { display:grid; gap:3px; padding:7px 9px; background:#fff; border:1px solid var(--line); border-left:4px solid var(--course-color,#2c6651); border-radius:5px; overflow-wrap:anywhere; }
+  .recurring-card + .recurring-card { margin-top:6px; }
+  .recurring-card time { font-weight:690; font-variant-numeric:tabular-nums; font-size:13px; }
+  .recurring-card p { font-size:13px; }
+  .recurring-card small { font-size:12px; }
+  .recurring-card details { margin:0; font-size:12px; }
+  .irregular { margin-top:12px; }
+  [data-subject='数学'] { --course-color:#246850; }
+  [data-subject='物理'] { --course-color:#416d9f; }
+  [data-subject='化学'] { --course-color:#82609e; }
+  [data-subject='英语'] { --course-color:#a56529; }
+  [data-subject='生物'] { --course-color:#9c555b; }
+  .draft-card { padding:9px 0; border-bottom:1px solid var(--line); }
+  .draft-card details { margin-top:3px; }
+  .records-panel { margin-bottom:28px; }
+  @media(max-width:930px) {
+    .workspace { grid-template-columns:minmax(0,1fr); }
+  }
+  @media(max-width:560px) {
+    main,.nav-inner { width:calc(100% - 22px); }
+    .nav-inner { padding-block:8px; gap:5px; }
+    .intro { margin:19px 0 13px; }
+    .filters { grid-template-columns:1fr 1fr; }
+    .filters label:last-child { grid-column:1/-1; }
+    .period-switch { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .range-line { grid-template-columns:minmax(0,1fr); gap:5px; }
+    .candidate { flex-wrap:wrap; }
+    .candidate small { margin-left:0; }
+    .panel-body,.panel-head { padding:10px; }
+    .course-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .week { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .tab,.btn { min-height:38px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="nav-inner">
+    <span class="brand"><span class="brand-mark" aria-hidden="true">历</span> 普惠排课助手</span>
+    <nav class="tabs" aria-label="工具导航">
+      <a class="tab" data-view="schedule" href="#schedule">新课试排</a>
+      <a class="tab" data-view="records" href="#records">已有课表</a>
+      <a class="tab" data-view="drafts" href="#drafts">待确认草稿</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section id="schedule" data-panel aria-labelledby="schedule-title">
+    <header class="intro">
+      <div><h1 id="schedule-title">给新课找时间</h1><p>寒暑假可集中排，春秋可按周排。每一节都和已有课表核对。</p></div>
+      <div class="base-status requires-script" id="base-status"></div>
+    </header>
+    <p class="message preview-message">请在浏览器中打开排课网址进行试排。这里可以<a href="#records">查看已有课表</a>。</p>
+    <div class="workspace requires-script">
+      <form class="panel" id="schedule-form">
+        <header class="panel-head"><h2>排课条件</h2><button type="button" class="btn" id="example">填入示例</button></header>
+        <div class="panel-body">
+          <div class="form-grid course-fields">
+            <label>年级<select name="grade" required><option value="">请选择</option><option>初一</option><option>初二</option><option>初三</option><option>高一</option><option>高二</option><option>高三</option></select></label>
+            <label>科目<input name="subject" list="subjects" maxlength="25" required></label>
+            <label>授课老师<input name="teacher" list="teachers" maxlength="35" required></label>
+          </div>
+          <datalist id="subjects"><option>数学</option><option>物理</option><option>化学</option><option>英语</option><option>生物</option></datalist>
+          <datalist id="teachers"></datalist>
+          <div class="segment-list" id="segments"></div>
+          <div class="segment-tail"><small>默认优先错开同年级课程，换老师或科目也按同年级计算。</small><label class="check"><input type="checkbox" name="avoid-grade"> 严格排除同年级撞课方案</label></div>
+          <div class="form-actions"><button class="btn" type="button" id="toggle-segment">添加下一段</button><button type="submit" class="btn primary">生成排课方案</button></div>
+          <p class="message" role="alert" id="form-error" hidden></p>
+        </div>
+      </form>
+      <section class="panel" aria-labelledby="results-title">
+        <header class="panel-head"><h2 id="results-title">排课方案</h2><small id="results-summary" aria-live="polite"></small></header>
+        <div class="panel-body">
+          <div class="starter" id="result-placeholder"><h3>先选课程和老师，再设置每段的节奏</h3><p>例如寒假连排 5 天，春季固定在每周日。可以点「填入示例」试排一遍。</p></div>
+          <div id="result-content" hidden>
+            <p class="message" id="result-warning" hidden></p>
+            <div class="result-options" id="options" aria-label="选择方案"></div>
+            <div id="plan-detail" hidden>
+              <div class="week-title"><div><strong id="week-range"></strong> <small>绿底为新课，蓝底为相关已有课</small></div><div class="week-buttons"><button type="button" class="btn" id="prev-week">上周</button><button type="button" class="btn" id="next-week">下周</button></div></div>
+              <div class="week" id="week" aria-label="排课周历"></div>
+              <details><summary id="session-heading">查看各段上课日期</summary><ul id="plan-sessions" class="item-list"></ul></details>
+              <details id="grade-overlap" hidden><summary>查看本方案的同年级重叠</summary><ul id="grade-overlap-list" class="item-list"></ul></details>
+              <div class="footer-actions"><small id="ranking"></small><button type="button" class="btn primary" id="save-draft">保存到待确认草稿</button></div>
+            </div>
+            <details id="conflict-block" hidden><summary id="conflict-heading"></summary><ul class="item-list" id="conflicts"></ul></details>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <section id="records" data-panel aria-labelledby="records-title">
+    <header class="intro"><div><h1 id="records-title">已有课表</h1><p id="records-range">2026-12-26 至 2027-06-27 · 555 节课</p></div><button type="button" class="btn requires-script" id="export-records">下载课次明细</button></header>
+    <div class="panel records-panel">
+      <div class="panel-body">
+        <div class="preview-message"><p>在浏览器中打开排课网址即可切换阶段和月份。</p><ul class="item-list"><li>期末复习 · 2026-12-26 至 2027-01-17 · 15 节</li>
+<li>寒假 · 2027-01-16 至 2027-02-27 · 134 节</li>
+<li>一轮复习 · 2027-01-23 至 2027-03-21 · 80 节</li>
+<li>春季 · 2027-02-14 至 2027-06-27 · 247 节</li>
+<li>赠课·冲刺满分 · 2027-02-17 至 2027-06-27 · 15 节</li>
+<li>二轮复习 · 2027-02-24 至 2027-05-23 · 40 节</li>
+<li>三轮点睛冲刺班 · 2027-04-25 至 2027-05-30 · 6 节</li>
+<li>三轮复习 · 2027-05-03 至 2027-06-06 · 18 节</li></ul></div>
+        <div class="requires-script">
+          <nav class="period-switch" id="calendar-periods" aria-label="课表阶段"></nav>
+          <div class="filters">
+            <label>年级<select id="record-grade"><option value="">全部年级</option></select></label>
+            <label>老师<select id="record-teacher"><option value="">全部老师</option></select></label>
+            <label>查找<input type="search" id="record-search" placeholder="输入科目、老师或日期"></label>
+          </div>
+          <div class="calendar-heading"><div><h2 id="calendar-title"></h2><p id="calendar-range"></p></div><p id="record-count" aria-live="polite"></p></div>
+          <nav class="month-axis" id="calendar-months" aria-label="课表月份" hidden></nav>
+          <div id="calendar-content" aria-label="阶段排期"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="drafts" data-panel aria-labelledby="draft-title">
+    <header class="intro"><div><h1 id="draft-title">待确认草稿</h1><p>草稿保存在这台设备的浏览器里，可以导出后发给老师核对。</p></div></header>
+    <p class="message preview-message">请在保存草稿的浏览器中打开排课网址。</p>
+    <section class="panel records-panel requires-script"><div class="panel-body" id="draft-list"></div></section>
+  </section>
+</main>
+
+<template id="segment-template">
+  <fieldset>
+    <legend></legend>
+    <div class="form-grid">
+      <label>阶段<select data-field="name"><option>寒假</option><option>春季</option><option>暑假</option><option>秋季</option></select></label>
+      <label>排课节奏<select data-field="pattern"><option value="daily">每天集中排</option><option value="weekly">每周固定一次</option></select></label>
+      <label>最早开课<input data-field="start" type="date" required></label>
+      <label>最晚结课<input data-field="end" type="date" required></label>
+      <label>共几节<input data-field="count" type="number" min="1" max="60" value="5" required></label>
+      <label>每节分钟数<input data-field="minutes" type="number" min="1" max="720" value="90" required></label>
+      <label>可排开始时间<input data-field="from" type="time" value="09:00" required></label>
+      <label>可排结束时间<input data-field="to" type="time" value="12:00" required></label>
+      <label data-weekly hidden>固定星期<select data-field="weekday"><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select></label>
+    </div>
+    <div class="segment-tail">
+      <label>指定停课日<input data-field="skip" placeholder="如 2027-02-05，2027-02-06" maxlength="1000"></label>
+      <label class="check" data-daily><input data-field="bridge" type="checkbox"> 允许跨过指定停课日继续集中上课</label>
+    </div>
+  </fieldset>
+</template>
+<script type="application/json" id="record-data">{"records":[{"date":"2026-12-26","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-02","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"期末复习"},{"date":"2027-01-02","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-02","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-03","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"期末复习"},{"date":"2027-01-03","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"期末复习"},{"date":"2027-01-09","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"期末复习"},{"date":"2027-01-09","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-09","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-10","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"期末复习"},{"date":"2027-01-10","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"期末复习"},{"date":"2027-01-16","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"期末复习"},{"date":"2027-01-16","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"期末复习"},{"date":"2027-01-16","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-16","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-17","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"期末复习"},{"date":"2027-01-17","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"期末复习"},{"date":"2027-01-23","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-23","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-23","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-24","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-24","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-25","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-01-25","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-25","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-25","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-26","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-01-26","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-26","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-26","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-26","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-26","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-26","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-27","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-27","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-27","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-01-27","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-27","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-27","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-27","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-27","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-27","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-27","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-27","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-27","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-27","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-28","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-28","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-01-28","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-28","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-28","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-28","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-28","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-28","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-28","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-28","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-28","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-29","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-29","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-01-29","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-01-29","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-29","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-29","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-29","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-29","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-29","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-29","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-29","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-29","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-29","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-30","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-30","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-30","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-01-30","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-01-30","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-30","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-30","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-30","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-30","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-30","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-30","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-30","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-30","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-30","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-30","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-30","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-31","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-31","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-31","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-31","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-01-31","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-01-31","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-01-31","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-31","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-31","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-01-31","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-31","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-01-31","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-01-31","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-01-31","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-01-31","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-01-31","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-01-31","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-01","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-01","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-01","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-01","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-01","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-01","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-01","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-01","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-01","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-01","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-01","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-01","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"胡婷","segment":"寒假"},{"date":"2027-02-01","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-01","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-01","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-02","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-02","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-02","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-02","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-02","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-02","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-02","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-02","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-02","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-02","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-02","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-02","start":"15:00","end":"17:00","grade":"高二","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-02","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-02","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-03","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-03","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-03","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-03","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-04","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-04","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-04","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-09","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-09","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-09","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-09","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-09","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-10","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-10","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-10","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-10","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-10","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-10","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-10","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-11","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-11","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-11","start":"10:30","end":"12:30","grade":"高三","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-11","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-11","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-11","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-11","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-12","start":"08:00","end":"10:00","grade":"高一","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-12","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-12","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-12","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-12","start":"10:30","end":"12:30","grade":"高二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-12","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-12","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-12","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-12","start":"20:00","end":"22:00","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-13","start":"08:00","end":"10:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-13","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-13","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-13","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-13","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-13","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-13","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-13","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-13","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-14","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-14","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-14","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-14","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-14","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-14","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-14","start":"20:00","end":"22:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"寒假"},{"date":"2027-02-14","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-02-15","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-15","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-15","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-15","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-15","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-15","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-02-16","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-16","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-16","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-16","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-16","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-16","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-16","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-02-17","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-17","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-02-17","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-17","start":"17:30","end":"19:30","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"寒假"},{"date":"2027-02-17","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-17","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"寒假"},{"date":"2027-02-18","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-02-18","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-18","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-19","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-20","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-20","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-20","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-02-20","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-20","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-20","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-21","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"寒假"},{"date":"2027-02-21","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-21","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"一轮复习"},{"date":"2027-02-21","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-22","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"一轮复习"},{"date":"2027-02-22","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-22","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-23","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-23","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-24","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-24","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-24","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-02-24","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-25","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-02-26","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-27","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-02-27","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-27","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-02-27","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-02-27","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-02-27","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-02-27","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-02-27","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-02-27","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-02-27","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-02-27","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"寒假"},{"date":"2027-02-28","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-02-28","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-02-28","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"一轮复习"},{"date":"2027-02-28","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-02-28","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-02-28","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-02-28","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-02-28","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-02-28","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"一轮复习"},{"date":"2027-03-06","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-06","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-03-06","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-06","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-06","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-06","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-06","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-06","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-06","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-03-06","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-06","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-06","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-07","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-07","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-07","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-03-07","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-07","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-07","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-03-07","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-07","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-13","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-13","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-03-13","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-13","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-13","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-13","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-13","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-13","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-13","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-03-13","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-13","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-13","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-14","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-14","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-14","start":"09:00","end":"11:00","grade":"高一","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-03-14","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-03-14","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-14","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-03-14","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-03-14","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-14","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-20","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-20","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"二轮复习"},{"date":"2027-03-20","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-03-20","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-20","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-20","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-20","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-20","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-20","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-03-20","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-20","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-20","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-21","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-21","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-21","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"一轮复习"},{"date":"2027-03-21","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-21","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-03-21","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-03-21","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-21","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-27","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-27","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"二轮复习"},{"date":"2027-03-27","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-03-27","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-03-27","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-27","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-03-27","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-27","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-27","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-27","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-03-27","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-27","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-03-27","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-28","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-03-28","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-28","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-03-28","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-03-28","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-03-28","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-03-28","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-03-28","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-03","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-03","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"二轮复习"},{"date":"2027-04-03","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-04-03","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-04-03","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-03","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-03","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-03","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-03","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-03","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-04-03","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-03","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-04-03","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-04","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-04","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-04","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-04-04","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-04","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-04","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-04-04","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-04","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-10","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-10","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-04-10","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-04-10","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-10","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-10","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-10","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-10","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-10","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-10","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-04-10","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-10","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-04-10","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-11","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-11","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-11","start":"09:00","end":"11:00","grade":"高一","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-04-11","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-04-11","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-11","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-11","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-04-11","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-11","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-17","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-17","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-04-17","start":"09:00","end":"11:00","grade":"高二","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-04-17","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-17","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-17","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-17","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-17","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-17","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-17","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-04-17","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-17","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-17","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-18","start":"08:00","end":"10:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-18","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-18","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-04-18","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-18","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-04-18","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-04-18","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-18","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-24","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-24","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-04-24","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-24","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-24","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-04-24","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-24","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-24","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-24","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-04-24","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-24","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-04-24","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-04-25","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-25","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-04-25","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-04-25","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-04-25","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-04-25","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-04-25","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-04-25","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-01","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-01","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"二轮复习"},{"date":"2027-05-01","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-01","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-01","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-01","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-01","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-01","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-01","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-05-01","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-01","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-01","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-02","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-02","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-05-02","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-02","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-02","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"二轮复习"},{"date":"2027-05-02","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-05-02","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-02","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-03","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"三轮复习"},{"date":"2027-05-03","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-05-04","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-05-04","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"三轮复习"},{"date":"2027-05-05","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"二轮复习"},{"date":"2027-05-08","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-08","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"三轮复习"},{"date":"2027-05-08","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-05-08","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-08","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-08","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-08","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-08","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-08","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"三轮复习"},{"date":"2027-05-08","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-08","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-05-08","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-09","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-09","start":"09:00","end":"11:00","grade":"高一","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-09","start":"09:00","end":"11:00","grade":"高三","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-09","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-09","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-09","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-05-09","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-09","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-15","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-15","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"三轮复习"},{"date":"2027-05-15","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-05-15","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-15","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-15","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-15","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-15","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-15","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"三轮复习"},{"date":"2027-05-15","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-15","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-15","start":"20:00","end":"22:00","grade":"高二","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-16","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-16","start":"09:00","end":"11:00","grade":"高一","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-16","start":"09:00","end":"11:00","grade":"高三","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-16","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-05-16","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-16","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-16","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"三轮复习"},{"date":"2027-05-16","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-05-16","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-16","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-22","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-22","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"胡婷","segment":"三轮复习"},{"date":"2027-05-22","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-05-22","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-22","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-22","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-22","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-22","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-22","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"三轮复习"},{"date":"2027-05-22","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-22","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-05-23","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-23","start":"09:00","end":"11:00","grade":"高三","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-23","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"二轮复习"},{"date":"2027-05-23","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-23","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-23","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"三轮复习"},{"date":"2027-05-23","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-05-23","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-23","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-25","start":"09:00","end":"11:00","grade":"高三","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-05-29","start":"08:00","end":"10:00","grade":"高三","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-29","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"三轮复习"},{"date":"2027-05-29","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-29","start":"10:30","end":"12:30","grade":"高三","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-29","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-05-29","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-05-29","start":"15:00","end":"17:00","grade":"高三","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-29","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-29","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"三轮复习"},{"date":"2027-05-29","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-29","start":"20:00","end":"22:00","grade":"高三","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-30","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-30","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"三轮复习"},{"date":"2027-05-30","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-05-30","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-05-30","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"三轮复习"},{"date":"2027-05-30","start":"13:00","end":"15:00","grade":"高三","subject":"化学","teacher":"张苗苗","segment":"三轮点睛冲刺班"},{"date":"2027-05-30","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-05-30","start":"15:00","end":"17:00","grade":"高二","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-06-05","start":"08:30","end":"10:00","grade":"初三","subject":"物理","teacher":"跳跳","segment":"三轮复习"},{"date":"2027-06-05","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-06-05","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-06-05","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-06-05","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-05","start":"18:00","end":"19:30","grade":"初三","subject":"数学","teacher":"程玲海","segment":"三轮复习"},{"date":"2027-06-05","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-06","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-06","start":"10:30","end":"12:00","grade":"初三","subject":"化学","teacher":"张苗苗","segment":"三轮复习"},{"date":"2027-06-06","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-06","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-06-06","start":"13:00","end":"14:30","grade":"初三","subject":"英语","teacher":"白杨","segment":"三轮复习"},{"date":"2027-06-06","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-12","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"胡婷","segment":"春季"},{"date":"2027-06-12","start":"13:00","end":"15:00","grade":"高一","subject":"生物","teacher":"苏萧伊","segment":"春季"},{"date":"2027-06-12","start":"15:00","end":"17:00","grade":"高一","subject":"化学","teacher":"张苗苗","segment":"春季"},{"date":"2027-06-12","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-12","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-13","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-13","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-13","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-06-13","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-19","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-06-19","start":"15:00","end":"17:00","grade":"高二","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-19","start":"20:00","end":"21:30","grade":"初二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-20","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-20","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-20","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-06-20","start":"15:00","end":"17:00","grade":"高一","subject":"英语","teacher":"白杨","segment":"春季"},{"date":"2027-06-26","start":"10:30","end":"12:30","grade":"高一","subject":"物理","teacher":"跳跳","segment":"春季"},{"date":"2027-06-27","start":"08:00","end":"10:00","grade":"高二","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-27","start":"09:00","end":"11:00","grade":"高一","subject":"物理","teacher":"刘振威","segment":"赠课·冲刺满分"},{"date":"2027-06-27","start":"10:30","end":"12:30","grade":"高一","subject":"数学","teacher":"程玲海","segment":"春季"},{"date":"2027-06-27","start":"10:30","end":"12:30","grade":"高二","subject":"物理","teacher":"胡婷","segment":"春季"}]}</script>
+<script>const Scheduler = (() => {
+  const dayMilliseconds = 86_400_000;
+
+  function dateNumber(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+    const day = Date.parse(`${value}T00:00:00Z`);
+    return Number.isFinite(day) && formatDay(day / dayMilliseconds) === value ? day / dayMilliseconds : NaN;
+  }
+
+  function formatDay(day) {
+    return new Date(day * dayMilliseconds).toISOString().slice(0, 10);
+  }
+
+  function parseTime(value) {
+    if (value === '24:00') return 1440;
+    if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return NaN;
+    const [hour, minute] = value.split(':').map(Number);
+    return hour * 60 + minute;
+  }
+
+  function formatTime(minutes) {
+    return [Math.floor(minutes / 60), minutes % 60].map(value => String(value).padStart(2, '0')).join(':');
+  }
+
+  function normalizeTeacher(name) {
+    const nameKey = String(name ?? '').trim().replace(/\s+/g, '').replace(/老师$/u, '');
+    const aliases = { 程少: '程玲海', 跳长: '跳跳', 跳跳学长: '跳跳', 婷姐: '胡婷', 苗苗: '张苗苗' };
+    return Object.hasOwn(aliases, nameKey) ? aliases[nameKey] : nameKey;
+  }
+
+  function buildSegment(segment, busy, rejected) {
+    const { name, pattern, weekday, count, minutes } = segment;
+    const firstDay = dateNumber(segment.start);
+    const lastDay = dateNumber(segment.end);
+    const from = parseTime(segment.from);
+    const to = parseTime(segment.to);
+    if (!Number.isFinite(firstDay) || !Number.isFinite(lastDay) || lastDay < firstDay || lastDay - firstDay > 366) {
+      throw new Error(`${name}的日期区间须有效、按先后填写，跨度最多 366 天。`);
+    }
+    if (!Number.isInteger(count) || count < 1 || count > 60 || !Number.isInteger(minutes) || minutes < 1) {
+      throw new Error(`${name}请填写 1–60 节课，以及每节的分钟数。`);
+    }
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to - from < minutes) {
+      throw new Error(`${name}的可排时段容不下一节课，请检查起止时间和时长。`);
+    }
+    if (pattern !== 'daily' && (pattern !== 'weekly' || !Number.isInteger(weekday) || weekday < 0 || weekday > 6)) {
+      throw new Error(`${name}的排课节奏或星期设置无效。`);
+    }
+
+    const skipDays = new Set(segment.skip.map(date => {
+      const day = dateNumber(date);
+      if (!Number.isFinite(day)) throw new Error(`${name}的禁排日期「${date}」无效，请填写年-月-日。`);
+      return day;
+    }));
+    const dates = [];
+    for (let day = firstDay; day <= lastDay; day++) {
+      if (pattern === 'weekly' && new Date(day * dayMilliseconds).getUTCDay() !== weekday) continue;
+      if (!skipDays.has(day)) dates.push(day);
+    }
+
+    const options = [];
+    for (let index = 0; index + count <= dates.length; index++) {
+      if (pattern === 'daily' && !segment.bridge && dates[index + count - 1] - dates[index] !== count - 1) continue;
+      const classDates = dates.slice(index, index + count).map(formatDay);
+      for (let time = from; time + minutes <= to; time += 15) {
+        const end = time + minutes;
+        const overlaps = classDates.flatMap(date => (busy.get(date) ?? []).filter(item => time < item.endMinute && end > item.startMinute));
+        const blockers = overlaps.filter(item => item.blocking);
+        if (blockers.length) {
+          for (const clash of blockers) {
+            const key = [name, clash.date, clash.start, clash.end, clash.teacher, clash.grade, clash.subject].join('|');
+            rejected.set(key, { ...clash, segment: name });
+          }
+          continue;
+        }
+        const startTime = formatTime(time);
+        const endTime = formatTime(end);
+        options.push({
+          sessions: classDates.map(date => ({ date, start: startTime, end: endTime })),
+          start: `${classDates[0]}T${startTime}`,
+          end: `${classDates.at(-1)}T${endTime}`,
+          gradeConflictCount: new Set(overlaps.map(item => item.date)).size,
+          gradeConflictMinutes: overlaps.reduce((total, item) => total + Math.min(end, item.endMinute) - Math.max(time, item.startMinute), 0),
+          gradeClashes: overlaps.map(item => ({ ...item, segment: name }))
+        });
+      }
+    }
+    return options;
+  }
+
+  function compareFit(a, b) {
+    return a.gradeConflictCount - b.gradeConflictCount || a.gradeConflictMinutes - b.gradeConflictMinutes || a.start.localeCompare(b.start);
+  }
+
+  function collectPlans(options) {
+    const limit = 5;
+    if (options.length === 1) return options[0].sort(compareFit).slice(0, limit).map(option => [option]);
+    const [firstOptions, nextOptions] = options;
+    const suffix = Array(nextOptions.length + 1);
+    suffix[nextOptions.length] = [];
+    for (let index = nextOptions.length - 1; index >= 0; index--) {
+      suffix[index] = [...suffix[index + 1], nextOptions[index]].sort(compareFit).slice(0, limit);
+    }
+    const candidates = [];
+    for (const first of firstOptions) {
+      let low = 0;
+      let high = nextOptions.length;
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (nextOptions[middle].start < first.end) low = middle + 1;
+        else high = middle;
+      }
+      for (const next of suffix[low]) {
+        candidates.push({
+          options: [first, next], start: first.start, nextStart: next.start,
+          gradeConflictCount: first.gradeConflictCount + next.gradeConflictCount,
+          gradeConflictMinutes: first.gradeConflictMinutes + next.gradeConflictMinutes
+        });
+      }
+    }
+    return candidates.sort((a, b) => compareFit(a, b) || a.nextStart.localeCompare(b.nextStart))
+      .slice(0, limit).map(candidate => candidate.options);
+  }
+
+  function solve(segments, existing, request) {
+    if (!Array.isArray(segments) || !segments.length || segments.length > 2 || !segments.every(segment => Array.isArray(segment?.skip))) {
+      throw new Error('请填写 1–2 段排课条件。');
+    }
+    const teacher = normalizeTeacher(request?.teacher);
+    if (!teacher) throw new Error('请先填写授课老师。');
+    const busy = new Map();
+    for (const item of existing) {
+      if (item.status === '待核对' || !Number.isFinite(dateNumber(item.date))) continue;
+      const sameTeacher = normalizeTeacher(item.teacher) === teacher;
+      const sameGrade = Boolean(request.grade && item.grade === request.grade);
+      if (!sameTeacher && !sameGrade) continue;
+      const startMinute = parseTime(item.start);
+      const endMinute = parseTime(item.end);
+      if (!Number.isFinite(startMinute) || !Number.isFinite(endMinute) || endMinute <= startMinute) continue;
+      if (!busy.has(item.date)) busy.set(item.date, []);
+      busy.get(item.date).push({ ...item, startMinute, endMinute, blocking: sameTeacher || (sameGrade && request.avoidGrade) });
+    }
+    const rejected = new Map();
+    const options = segments.map(segment => buildSegment(segment, busy, rejected));
+    const unavailable = segments.filter((_, index) => !options[index].length).map(segment => segment.name);
+    const plans = collectPlans(options).map(plan => ({
+      segments: plan.map(option => option.sessions),
+      gradeConflictCount: plan.reduce((total, option) => total + option.gradeConflictCount, 0),
+      gradeClashes: plan.flatMap(option => option.gradeClashes)
+    }));
+    return { plans, rejected: Array.from(rejected.values()), unavailable };
+  }
+
+  return { solve, dateNumber, normalizeTeacher };
+})();
+
+if (typeof module !== 'undefined') module.exports = Scheduler;
+</script>
+<script>const CourseCalendar = (() => {
+  const dayMilliseconds = 86400000;
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const definitions = [
+    { name: '期末复习', mode: 'range', segments: ['期末复习'] },
+    { name: '寒假', mode: 'range', segments: ['寒假'] },
+    { name: '春季', mode: 'week', segments: ['春季'] },
+    { name: '暑假', mode: 'range', segments: ['暑假'] },
+    { name: '秋季', mode: 'week', segments: ['秋季'] },
+    { name: '复习冲刺', mode: 'range', segments: ['一轮复习', '二轮复习', '三轮复习', '三轮点睛冲刺班'] },
+    { name: '赠课', mode: 'range', segments: ['赠课·冲刺满分'] }
+  ];
+
+  function dayNumber(date) {
+    return Date.parse(`${date}T00:00:00Z`) / dayMilliseconds;
+  }
+
+  function shortDate(date) {
+    const [, month, day] = date.split('-').map(Number);
+    return `${month} 月 ${day} 日`;
+  }
+
+  function rangeLabel(start, end) {
+    if (start === end) return shortDate(start);
+    return `${shortDate(start)}–${shortDate(end)}`;
+  }
+
+  function periods(records) {
+    const result = definitions.flatMap(definition => {
+      const matching = records.filter(record => definition.segments.includes(record.segment));
+      if (!matching.length) return [];
+      const dates = matching.map(record => record.date).sort();
+      return [{ ...definition, start: dates[0], end: dates.at(-1) }];
+    });
+    const knownSegments = new Set(definitions.flatMap(definition => definition.segments));
+    for (const segment of new Set(records.map(record => record.segment))) {
+      if (knownSegments.has(segment)) continue;
+      const dates = records.filter(record => record.segment === segment).map(record => record.date).sort();
+      result.push({ name: segment, mode: 'range', segments: [segment], start: dates[0], end: dates.at(-1) });
+    }
+    return result;
+  }
+
+  function dateRuns(dates, step) {
+    const runs = [];
+    for (const date of dates) {
+      const current = runs.at(-1);
+      if (current && dayNumber(date) - dayNumber(current.end) === step) current.end = date;
+      else runs.push({ start: date, end: date });
+    }
+    return runs;
+  }
+
+  function groups(records, mode) {
+    const grouped = new Map();
+    const weekly = mode === 'week';
+    for (const record of records) {
+      if (!Number.isFinite(dayNumber(record.date))) continue;
+      const { grade, subject, teacher, start, end, segment } = record;
+      const weekday = weekly ? new Date(`${record.date}T00:00:00Z`).getUTCDay() : null;
+      const key = JSON.stringify([grade, subject, teacher, start, end, segment, weekday]);
+      if (!grouped.has(key)) grouped.set(key, { grade, subject, teacher, start, end, segment, weekday, dates: new Set() });
+      grouped.get(key).dates.add(record.date);
+    }
+    return Array.from(grouped.values(), group => {
+      const dates = Array.from(group.dates).sort();
+      return { ...group, dates, runs: dateRuns(dates, weekly ? 7 : 1) };
+    }).sort((a, b) => a.start.localeCompare(b.start) || a.grade.localeCompare(b.grade, 'zh-CN') || a.dates[0].localeCompare(b.dates[0]));
+  }
+
+  function spans(start, end) {
+    if (!Number.isFinite(dayNumber(start)) || !Number.isFinite(dayNumber(end)) || start > end) return [];
+    const [year, month] = start.split('-').map(Number);
+    const cursor = new Date(Date.UTC(year, month - 1, 1));
+    const result = [];
+    while (cursor.toISOString().slice(0, 10) <= end) {
+      const key = cursor.toISOString().slice(0, 7);
+      result.push({ key, label: `${cursor.getUTCMonth() + 1} 月` });
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
+    return result;
+  }
+
+  return { weekdays, dayNumber, shortDate, rangeLabel, periods, groups, spans, dateRuns };
+})();
+
+if (typeof module !== 'undefined') module.exports = CourseCalendar;
+</script>
+<script>(() => {
+  const { records } = JSON.parse(document.getElementById('record-data').textContent);
+  const $ = id => document.getElementById(id);
+  const form = $('schedule-form');
+  const formSegments = $('segments');
+  const draftKey = 'puhui-scheduling-drafts-v1';
+  const { weekdays, dayNumber, shortDate, rangeLabel } = CourseCalendar;
+  const periods = CourseCalendar.periods(records);
+  const grades = ['初一', '初二', '初三', '高一', '高二', '高三'];
+  const state = { result: null, selected: 0, week: 0, period: periods.find(item => item.name === '寒假') ?? periods[0], month: '', drafts: [], storageIssue: false };
+
+  function make(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function loadDrafts() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey) || '[]');
+      if (Array.isArray(saved)) {
+        state.drafts = saved.filter(item => item && typeof item.title === 'string' && Array.isArray(item.segments) &&
+          item.segments.every(segment => segment && typeof segment.name === 'string' && Array.isArray(segment.sessions) &&
+            segment.sessions.every(session => session && typeof session.date === 'string' && typeof session.start === 'string' && typeof session.end === 'string')));
+      }
+    } catch {
+      state.storageIssue = true;
+    }
+  }
+
+  function sessionSummary(sessions) {
+    const first = sessions[0];
+    const last = sessions.at(-1);
+    const dates = first.date === last.date ? first.date : `${first.date} 至 ${last.date}`;
+    return `${dates} · ${first.start}–${first.end} · ${sessions.length} 节`;
+  }
+
+  function renderCurrentView() {
+    const target = document.getElementById(window.location.hash.slice(1));
+    const view = target?.hasAttribute('data-panel') ? target.id : 'records';
+    for (const tab of document.querySelectorAll('[data-view]')) {
+      tab.setAttribute('aria-current', tab.dataset.view === view ? 'page' : 'false');
+    }
+    if (view === 'records') renderRecords();
+    if (view === 'drafts') renderDrafts();
+  }
+
+  function field(segment, name) {
+    return segment.querySelector(`[data-field="${name}"]`);
+  }
+
+  function showPattern(segment) {
+    const weekly = field(segment, 'pattern').value === 'weekly';
+    segment.querySelector('[data-weekly]').hidden = !weekly;
+    segment.querySelector('[data-daily]').hidden = weekly;
+  }
+
+  function addSegment(values) {
+    const template = $('segment-template').content.cloneNode(true);
+    const segment = template.querySelector('fieldset');
+    segment.querySelector('legend').textContent = formSegments.children.length ? '下一段' : '第一段';
+    for (const [key, value] of Object.entries(values)) {
+      const input = field(segment, key);
+      if (input.type === 'checkbox') input.checked = value;
+      else input.value = value;
+    }
+    field(segment, 'pattern').addEventListener('change', () => showPattern(segment));
+    field(segment, 'name').addEventListener('change', () => {
+      field(segment, 'pattern').value = ['春季', '秋季'].includes(field(segment, 'name').value) ? 'weekly' : 'daily';
+      showPattern(segment);
+    });
+    showPattern(segment);
+    formSegments.append(template);
+    updateSegmentButton();
+  }
+
+  function updateSegmentButton() {
+    $('toggle-segment').textContent = formSegments.children.length === 2 ? '移除下一段' : '添加下一段';
+  }
+
+  function readSegment(element) {
+    const values = Object.fromEntries(Array.from(element.querySelectorAll('[data-field]'), input => [input.dataset.field, input.type === 'checkbox' ? input.checked : input.value]));
+    return { ...values, count: Number(values.count), minutes: Number(values.minutes), weekday: Number(values.weekday), skip: values.skip.split(/[，、,;；\s]+/u).filter(Boolean) };
+  }
+
+  function formatDateNumber(day) {
+    return new Date(day * 86400000).toISOString().slice(0, 10);
+  }
+
+  function weekStart(date) {
+    const day = Scheduler.dateNumber(date);
+    const weekday = new Date(day * 86400000).getUTCDay();
+    return day - (weekday + 6) % 7;
+  }
+
+  function renderWeek() {
+    const result = state.result;
+    const plan = result.plans[state.selected];
+    const days = Array.from({ length: 7 }, (_, i) => formatDateNumber(state.week + i));
+    $('week-range').textContent = `${days[0]} 至 ${days[6]}`;
+    const proposed = plan.segments.flatMap((sessions, index) => sessions.map(session => ({ ...session, segment: result.segments[index].name, proposed: true })));
+    const teacher = Scheduler.normalizeTeacher(result.request.teacher);
+    const existing = records.filter(item => days.includes(item.date) &&
+      (Scheduler.normalizeTeacher(item.teacher) === teacher || item.grade === result.request.grade));
+    const all = [...proposed, ...existing].sort((left, right) => left.start.localeCompare(right.start));
+    $('week').replaceChildren(...days.map((date, index) => {
+      const day = make('div', undefined, 'week-day');
+      day.append(make('h4', `${weekdays[(index + 1) % 7]} ${date.slice(5)}`));
+      for (const item of all.filter(session => session.date === date)) {
+        const event = make('div', undefined, item.proposed ? 'event proposed' : 'event');
+        event.append(make('span', `${item.start}–${item.end}`), make('b', item.proposed ? `新课·${item.segment}` : `${item.grade}${item.subject}`));
+        if (!item.proposed) event.append(make('span', item.teacher));
+        day.append(event);
+      }
+      return day;
+    }));
+    $('prev-week').disabled = state.week <= weekStart(proposed[0].date);
+    $('next-week').disabled = state.week >= weekStart(proposed.at(-1).date);
+  }
+
+  function selectPlan(index, moveToResults) {
+    state.selected = index;
+    const result = state.result;
+    const plan = result.plans[index];
+    for (const button of $('options').children) button.setAttribute('aria-pressed', String(Number(button.dataset.index) === index));
+    state.week = weekStart(plan.segments[0][0].date);
+    $('plan-sessions').replaceChildren(...plan.segments.map((sessions, position) => make('li', `${result.segments[position].name} · ${sessions.map(session => session.date).join('、')} · ${sessions[0].start}–${sessions[0].end}`)));
+    $('grade-overlap').hidden = !plan.gradeConflictCount;
+    $('grade-overlap').open = false;
+    $('grade-overlap-list').replaceChildren(...plan.gradeClashes.map(item => make('li', `${item.date} ${item.start}–${item.end} · ${item.grade}${item.subject} · ${item.teacher}`)));
+    renderWeek();
+    if (moveToResults) $('results-title').scrollIntoView({ block: 'nearest' });
+  }
+
+  function renderResult() {
+    const { plans, rejected, unavailable, segments, request } = state.result;
+    $('result-placeholder').hidden = true;
+    $('result-content').hidden = false;
+    $('plan-detail').hidden = !plans.length;
+    $('results-summary').textContent = plans.length ? `显示 ${plans.length} 套方案` : '没有可行方案';
+    const options = $('options');
+    options.replaceChildren();
+    for (const [index, plan] of plans.entries()) {
+      const button = make('button', undefined, 'candidate');
+      button.type = 'button';
+      button.dataset.index = index;
+      button.append(make('strong', `方案 ${index + 1}`), make('span', plan.segments.map((sessions, position) => `${segments[position].name} ${sessions[0].date.slice(5)} ${sessions[0].start} 起`).join(' · ')));
+      button.append(make('small', plan.gradeConflictCount ? `${plan.gradeConflictCount} 节同年级重叠` : '同年级无重叠', plan.gradeConflictCount ? 'has-clash' : undefined));
+      button.addEventListener('click', () => selectPlan(index, false));
+      options.append(button);
+    }
+    const message = $('result-warning');
+    message.hidden = plans.length > 0;
+    message.textContent = unavailable.length ? `「${unavailable.join('」「')}」找不到满足条件的整段排期。请检查日期区间、课次、时段和停课日。` : '两段在可用时段内无法按先后接起来，请调整阶段日期或缩短课次。';
+    const conflictBlock = $('conflict-block');
+    conflictBlock.hidden = rejected.length === 0;
+    conflictBlock.open = plans.length === 0 && rejected.length > 0;
+    $('conflict-heading').textContent = `查看已排除的冲突（${rejected.length} 条）`;
+    $('conflicts').replaceChildren(...rejected.sort((left, right) => left.date.localeCompare(right.date) || left.start.localeCompare(right.start)).map(item => make('li', `${item.segment} · ${item.date} ${item.start}–${item.end} · ${item.grade}${item.subject} · ${item.teacher}（${Scheduler.normalizeTeacher(item.teacher) === Scheduler.normalizeTeacher(request.teacher) ? '老师冲突' : '同年级避让'}）`)));
+    const total = segments.reduce((sum, segment) => sum + segment.count, 0);
+    $('ranking').textContent = `${total} 节已逐节核对，优先推荐同年级重叠更少的方案。`;
+    if (plans.length) selectPlan(0, true);
+  }
+
+  function fillExample() {
+    form.elements.grade.value = '高一';
+    form.elements.subject.value = '数学';
+    form.elements.teacher.value = '程玲海';
+    form.elements['avoid-grade'].checked = false;
+    formSegments.replaceChildren();
+    addSegment({ name: '寒假', pattern: 'daily', start: '2027-02-03', end: '2027-02-12', count: 6,
+      minutes: 60, from: '08:00', to: '13:30', skip: '2027-02-05，2027-02-06，2027-02-07，2027-02-08', bridge: true });
+    addSegment({ name: '春季', pattern: 'weekly', start: '2027-02-28', end: '2027-04-04', count: 5,
+      minutes: 60, from: '09:00', to: '14:00', weekday: 0, skip: '2027-03-14' });
+    $('form-error').hidden = true;
+    form.requestSubmit();
+  }
+
+  function downloadCsv(lines, filename) {
+    const escapeCell = input => {
+      const text = /^[=+@\-\t\r]/u.test(input) ? `'${input}` : input;
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const link = make('a');
+    const url = URL.createObjectURL(new Blob(['\ufeff', lines.map(row => row.map(escapeCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function saveDraft() {
+    const { request, plans, segments } = state.result;
+    const draft = { title: `${request.grade}${request.subject} · ${request.teacher}`, segments: plans[state.selected].segments.map((sessions, index) => ({ name: segments[index].name, sessions })) };
+    const key = JSON.stringify(draft);
+    if (!state.drafts.some(item => JSON.stringify(item) === key)) state.drafts.unshift(draft);
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(state.drafts));
+      state.storageIssue = false;
+    } catch {
+      state.storageIssue = true;
+    }
+    window.location.hash = 'drafts';
+  }
+
+  function renderDrafts() {
+    const list = $('draft-list');
+    list.replaceChildren();
+    if (state.storageIssue) list.append(make('p', '浏览器当前无法保存草稿，刷新前可导出课次。', 'message'));
+    if (!state.drafts.length) list.append(make('p', '还没有草稿。试排后选择一套方案即可保存。', 'secondary'));
+    for (const draft of state.drafts) {
+      const card = make('div', undefined, 'draft-card');
+      const header = make('div', undefined, 'footer-actions');
+      const download = make('button', '导出排期', 'btn');
+      download.type = 'button';
+      download.addEventListener('click', () => {
+        const rows = draft.segments.flatMap(segment => segment.sessions.map(session => [draft.title, segment.name, session.date, session.start, session.end]));
+        downloadCsv([['课程', '阶段', '日期', '开始时间', '结束时间'], ...rows], '待确认排课.csv');
+      });
+      header.append(make('h3', draft.title), download);
+      card.append(header);
+      for (const segment of draft.segments) {
+        if (!segment.sessions.length) continue;
+        const details = make('details');
+        details.append(make('summary', `${segment.name} · ${sessionSummary(segment.sessions)}`),
+          make('p', segment.sessions.map(session => session.date).join('、')));
+        card.append(details);
+      }
+      list.append(card);
+    }
+  }
+
+  function makePeriodButton(period) {
+    const button = make('button', undefined, 'period-button');
+    button.type = 'button';
+    button.dataset.period = period.name;
+    button.append(make('strong', period.name), make('small', rangeLabel(period.start, period.end)));
+    button.addEventListener('click', () => {
+      state.period = period;
+      state.month = '';
+      renderRecords();
+    });
+    return button;
+  }
+
+  function makeMonthButton(month) {
+    const button = make('button', month.label, 'month-button');
+    button.type = 'button';
+    button.dataset.month = month.key;
+    button.setAttribute('aria-pressed', String(month.key === state.month));
+    button.addEventListener('click', () => {
+      state.month = month.key;
+      renderRecords();
+      const selected = Array.from($('calendar-months').children).find(item => item.dataset.month === month.key);
+      selected?.focus();
+    });
+    return button;
+  }
+
+  function timeline(groups, period, showPhase) {
+    const view = make('div');
+    const startDay = dayNumber(period.start);
+    const totalDays = dayNumber(period.end) - startDay + 1;
+    const axis = make('div', undefined, 'range-axis');
+    axis.append(make('span', shortDate(period.start)), make('span', shortDate(period.end)));
+    view.append(axis);
+    const arranged = [...groups].sort((a, b) => grades.indexOf(a.grade) - grades.indexOf(b.grade) || a.start.localeCompare(b.start));
+    for (const group of arranged) {
+      const row = make('article', undefined, 'range-line');
+      row.dataset.subject = group.subject;
+      const name = make('div', undefined, 'range-label');
+      name.append(make('b', `${group.grade}${group.subject} · ${group.teacher}`), make('small', `${group.start}–${group.end} · ${group.dates.length} 节${showPhase ? ` · ${group.segment}` : ''}`));
+      const dates = make('div');
+      const track = make('div', undefined, 'range-track');
+      track.style.setProperty('--week-width', `${Math.min(100, 700 / totalDays)}%`);
+      track.setAttribute('aria-hidden', 'true');
+      const labels = make('div', undefined, 'range-dates');
+      for (const run of group.runs) {
+        const bar = make('span');
+        bar.style.left = `${100 * (dayNumber(run.start) - startDay) / totalDays}%`;
+        bar.style.width = `${100 * (dayNumber(run.end) - dayNumber(run.start) + 1) / totalDays}%`;
+        track.append(bar);
+        labels.append(make('span', rangeLabel(run.start, run.end)));
+      }
+      dates.append(track, labels);
+      row.append(name, dates);
+      view.append(row);
+    }
+    return view;
+  }
+
+  function recurringCard(group, visibleDates) {
+    const card = make('article', undefined, 'recurring-card');
+    card.dataset.subject = group.subject;
+    const ranges = CourseCalendar.dateRuns(visibleDates, 7);
+    const dateLabel = rangeLabel(visibleDates[0], visibleDates.at(-1));
+    const qualifier = ranges.length > 1 ? `分 ${ranges.length} 段上课` : dateLabel;
+    card.append(make('time', `${group.start}–${group.end}`), make('p', `${group.grade}${group.subject} · ${group.teacher}`), make('small', `${qualifier} · ${visibleDates.length} 节`));
+    if (ranges.length > 1) {
+      const details = make('details');
+      details.append(make('summary', '查看实际上课周段'), make('p', ranges.map(run => rangeLabel(run.start, run.end)).join('、')));
+      card.append(details);
+    }
+    return card;
+  }
+
+  function weekSchedule(groups) {
+    const view = make('div');
+    const lanes = make('div', undefined, 'weekly-lanes');
+    const oneOffs = [];
+    for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+      const cards = [];
+      for (const group of groups.filter(item => item.weekday === day)) {
+        const dates = state.month ? group.dates.filter(date => date.startsWith(state.month)) : group.dates;
+        if (!dates.length) continue;
+        if (group.dates.length === 1) oneOffs.push(recurringCard(group, dates));
+        else cards.push(recurringCard(group, dates));
+      }
+      if (!cards.length) continue;
+      const lane = make('section', undefined, 'weekday-lane');
+      lane.append(make('h4', weekdays[day]), ...cards);
+      lanes.append(lane);
+    }
+    if (lanes.children.length) view.append(lanes);
+    if (oneOffs.length) {
+      const irregular = make('details', undefined, 'irregular');
+      irregular.open = !lanes.children.length;
+      const details = make('div', undefined, 'weekly-lanes');
+      details.append(...oneOffs);
+      irregular.append(make('summary', `单次安排（${oneOffs.length} 节）`), details);
+      view.append(irregular);
+    }
+    return view;
+  }
+
+  function renderRecords() {
+    const period = state.period;
+    if (!period) return;
+    const grade = $('record-grade').value;
+    const teacher = $('record-teacher').value;
+    const query = $('record-search').value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+    const matching = records.filter(item => {
+      if (!period.segments.includes(item.segment) || (grade && item.grade !== grade) || (teacher && item.teacher !== teacher)) return false;
+      const searchText = [item.date, `${item.grade}${item.subject}`, item.segment, item.teacher].join(' ').toLowerCase();
+      return query.every(word => searchText.includes(word));
+    });
+    const weekly = period.mode === 'week';
+    const selectedRows = state.month && weekly ? matching.filter(item => item.date.startsWith(state.month)) : matching;
+    for (const button of $('calendar-periods').children) button.setAttribute('aria-pressed', String(button.dataset.period === period.name));
+    $('calendar-title').textContent = `${period.name} · ${weekly ? '每周安排' : '排期时间轴'}`;
+    $('calendar-range').textContent = rangeLabel(period.start, period.end);
+    $('record-count').textContent = selectedRows.length ? `当前显示 ${selectedRows.length} 节课` : '当前条件下没有课次';
+    const months = $('calendar-months');
+    months.hidden = !weekly;
+    months.replaceChildren(...(weekly ? [{ key: '', label: '全部月份' }, ...CourseCalendar.spans(period.start, period.end)].map(makeMonthButton) : []));
+    if (!selectedRows.length) {
+      $('calendar-content').replaceChildren();
+      return;
+    }
+    const groups = CourseCalendar.groups(matching, period.mode);
+    $('calendar-content').replaceChildren(weekly ? weekSchedule(groups) : timeline(groups, period, period.segments.length > 1));
+  }
+
+  $('base-status').textContent = `${records.length} 条已有课次`;
+  const teachers = Array.from(new Set(records.map(item => item.teacher)));
+  $('teachers').replaceChildren(...teachers.map(teacher => make('option', teacher)));
+  $('record-teacher').append(...teachers.map(teacher => make('option', teacher)));
+  $('record-grade').append(...grades.map(grade => make('option', grade)));
+  $('calendar-periods').replaceChildren(...periods.map(makePeriodButton));
+
+  window.addEventListener('hashchange', renderCurrentView);
+  for (const id of ['record-grade', 'record-teacher', 'record-search']) $(id).addEventListener('input', renderRecords);
+  $('export-records').addEventListener('click', () => {
+    const rows = records.map(item => [item.date, item.start, item.end, item.grade, item.subject, item.teacher, item.segment]);
+    downloadCsv([['日期', '开始', '结束', '年级', '科目', '老师', '阶段'], ...rows], '已有课表明细.csv');
+  });
+  $('prev-week').addEventListener('click', () => { state.week -= 7; renderWeek(); });
+  $('next-week').addEventListener('click', () => { state.week += 7; renderWeek(); });
+  $('save-draft').addEventListener('click', saveDraft);
+  $('example').addEventListener('click', fillExample);
+  $('toggle-segment').addEventListener('click', () => {
+    if (formSegments.children.length === 2) formSegments.lastElementChild.remove();
+    else addSegment({ name: '春季', pattern: 'weekly', weekday: 6 });
+    updateSegmentButton();
+  });
+  function invalidateResult() {
+    if (!state.result) return;
+    state.result = null;
+    $('result-content').hidden = true;
+    $('result-placeholder').hidden = false;
+    $('results-summary').textContent = '条件已修改，请重新生成';
+  }
+  form.addEventListener('input', invalidateResult);
+  $('toggle-segment').addEventListener('click', invalidateResult);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const formData = new FormData(form);
+    const request = { teacher: formData.get('teacher').trim(), grade: formData.get('grade'), subject: formData.get('subject').trim(), avoidGrade: formData.has('avoid-grade') };
+    const segments = Array.from(formSegments.children, readSegment);
+    const error = $('form-error');
+    try {
+      if (!request.grade || !request.subject) throw new Error('请填写年级和科目。');
+      state.result = { ...Scheduler.solve(segments, records, request), segments, request };
+      error.hidden = true;
+      renderResult();
+    } catch (failure) {
+      invalidateResult();
+      error.textContent = failure instanceof Error ? failure.message : '生成失败，请检查输入后重试。';
+      error.hidden = false;
+    }
+  });
+  addSegment({});
+  loadDrafts();
+  renderCurrentView();
+  document.documentElement.setAttribute('data-app-ready', '');
+})();
+</script>
+</body>
+</html>
