@@ -68,6 +68,9 @@
   .starter { background:var(--mist); border-radius:9px; padding:13px; display:grid; gap:4px; }
   .starter p { color:var(--muted); }
   .result-options { display:grid; gap:6px; margin-bottom:14px; }
+  .plan-pagination { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .plan-pagination label { display:flex; align-items:center; }
+  .plan-pagination input { width:102px; }
   .candidate { display:flex; align-items:center; gap:8px; text-align:left; width:100%; background:#fff; padding:8px 9px; border:1px solid var(--line); border-radius:7px; }
   .candidate[aria-pressed='true'] { background:var(--mist); border-color:var(--forest); }
   .candidate strong { flex:none; color:var(--forest); font-size:13px; }
@@ -200,6 +203,12 @@
           <div id="result-content" hidden>
             <p class="message" id="result-warning" hidden></p>
             <div class="result-options" id="options" aria-label="选择方案"></div>
+            <nav class="plan-pagination" id="plan-pagination" aria-label="排课方案分页" hidden>
+              <button type="button" class="btn" id="prev-plan-page">上一页</button>
+              <label>页码<input type="number" min="1" step="1" id="plan-page-number"></label>
+              <small id="plan-page-count" aria-live="polite"></small>
+              <button type="button" class="btn" id="next-plan-page">下一页</button>
+            </nav>
             <div id="plan-detail" hidden>
               <div class="footer-actions"><button type="button" class="btn primary" id="confirm-plan">确认并加入课表</button><button type="button" class="btn" id="save-draft">保存到待确认草稿</button></div>
               <small id="confirmation-storage">确认后占用该老师的上课时段，课次保存在当前浏览器。</small>
@@ -262,7 +271,9 @@
       <label>可排开始时间（选填）<input data-field="from" type="time"></label>
       <label>可排结束时间（选填）<input data-field="to" type="time"></label>
       <small class="time-help">两项留空时全天找空档。只填一项时，仅限制对应的开始或结束时间。</small>
+      <label>自定义开课时间（选填）<input data-field="customStart" type="time"></label>
       <label data-weekly hidden>固定星期<select data-field="weekday"><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select></label>
+      <small class="time-help">自动试排用整点和半点。可再填一个自定义开课时间一起试排。</small>
     </div>
     <div class="segment-tail">
       <label>指定停课日<input data-field="skip" placeholder="如 2027-02-05，2027-02-06" maxlength="1000"></label>
@@ -340,8 +351,19 @@
     if (latestStart < from) {
       return { options: [], warning: `「${name}」${timeRange || '全天'}内没有可选时间段，排不下一节 ${minutes} 分钟的课。` };
     }
-    const regularStarts = new Set([latestStart]);
-    for (let time = from; time <= latestStart; time += 15) regularStarts.add(time);
+    const starts = new Set();
+    for (let time = Math.ceil(from / 30) * 30; time <= latestStart; time += 30) starts.add(time);
+    if (segment.customStart) {
+      const time = parseTime(segment.customStart);
+      if (!Number.isFinite(time) || time < from || time > latestStart) {
+        throw new Error(`${name}的自定义开课时间须落在可排时段内，并留够一节课的时长。`);
+      }
+      starts.add(time);
+    }
+    if (!starts.size) {
+      return { options: [], warning: `「${name}」${timeRange || '全天'}内没有整点或半点可以开课。请调整范围或填写自定义开课时间。` };
+    }
+    const startTimes = [...starts].sort((left, right) => left - right);
 
     const options = [];
     let hasEligibleDates = false;
@@ -350,14 +372,7 @@
       hasEligibleDates = true;
       const classDates = dates.slice(index, index + count).map(formatDay);
       const busyLessons = classDates.flatMap(date => busy.get(date) ?? []);
-      const startTimes = new Set(regularStarts);
-      for (const lesson of busyLessons) {
-        // 补查紧接已有课程的空档，覆盖不在 15 分钟刻度上的时刻。
-        for (const time of [lesson.endMinute, lesson.startMinute - minutes]) {
-          if (time >= from && time <= latestStart) startTimes.add(time);
-        }
-      }
-      for (const time of [...startTimes].sort((left, right) => left - right)) {
+      for (const time of startTimes) {
         const end = time + minutes;
         const overlaps = busyLessons.filter(item => time < item.endMinute && end > item.startMinute);
         const blockers = overlaps.filter(item => item.blocking);
@@ -399,15 +414,17 @@
   }
 
   function collectPlans(options) {
-    const limit = 5;
-    if (options.length === 1) return options[0].sort(compareFit).slice(0, limit).map(option => [option]);
-    const [firstOptions, nextOptions] = options;
-    const suffix = Array(nextOptions.length + 1);
-    suffix[nextOptions.length] = [];
-    for (let index = nextOptions.length - 1; index >= 0; index--) {
-      suffix[index] = [...suffix[index + 1], nextOptions[index]].sort(compareFit).slice(0, limit);
+    if (options.length === 1) {
+      const ranked = options[0].sort(compareFit);
+      return { count: ranked.length, read: (offset, size) => ranked.slice(offset, offset + size).map(option => [option]) };
     }
-    const candidates = [];
+    const [firstOptions, nextOptions] = options;
+    const bestNext = Array(nextOptions.length + 1);
+    for (let index = nextOptions.length - 1; index >= 0; index--) {
+      const later = bestNext[index + 1];
+      bestNext[index] = !later || compareFit(nextOptions[index], later) < 0 ? nextOptions[index] : later;
+    }
+    const groups = [];
     for (const first of firstOptions) {
       let low = 0;
       let high = nextOptions.length;
@@ -416,17 +433,42 @@
         if (nextOptions[middle].start < first.end) low = middle + 1;
         else high = middle;
       }
-      for (const next of suffix[low]) {
-        candidates.push({
-          options: [first, next], start: first.start, nextStart: next.start,
+      const next = bestNext[low];
+      if (next) {
+        groups.push({
+          first, start: first.start, count: nextOptions.length - low,
           gradeConflictCount: first.gradeConflictCount + next.gradeConflictCount,
           gradeConflictMinutes: first.gradeConflictMinutes + next.gradeConflictMinutes,
           outsidePreferredMinutes: first.outsidePreferredMinutes + next.outsidePreferredMinutes
         });
       }
     }
-    return candidates.sort((a, b) => compareFit(a, b) || a.nextStart.localeCompare(b.nextStart))
-      .slice(0, limit).map(candidate => candidate.options);
+    groups.sort(compareFit);
+    const rankedNext = [...nextOptions].sort(compareFit);
+    const count = groups.reduce((total, group) => total + group.count, 0);
+    return {
+      count,
+      read(offset, size) {
+        // 两段可以组合出大量方案，只构造当前页的组合。
+        const plans = [];
+        for (const group of groups) {
+          if (offset >= group.count) {
+            offset -= group.count;
+            continue;
+          }
+          for (const next of rankedNext) {
+            if (next.start < group.first.end) continue;
+            if (offset) {
+              offset--;
+              continue;
+            }
+            plans.push([group.first, next]);
+            if (plans.length === size) return plans;
+          }
+        }
+        return plans;
+      }
+    };
   }
 
   function solve(segments, existing, request) {
@@ -450,12 +492,16 @@
     const rejected = new Map();
     const results = segments.map(segment => buildSegment(segment, busy, rejected));
     const warnings = results.map(result => result.warning).filter(Boolean);
-    const plans = collectPlans(results.map(result => result.options)).map(plan => ({
-      segments: plan.map(option => option.sessions),
-      gradeConflictCount: plan.reduce((total, option) => total + option.gradeConflictCount, 0),
-      gradeClashes: plan.flatMap(option => option.gradeClashes)
-    }));
-    return { plans, rejected: Array.from(rejected.values()), warnings };
+    const plans = collectPlans(results.map(result => result.options));
+    function getPlans(offset, size) {
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset >= plans.count || !Number.isSafeInteger(size) || size < 1) return [];
+      return plans.read(offset, size).map(plan => ({
+        segments: plan.map(option => option.sessions),
+        gradeConflictCount: plan.reduce((total, option) => total + option.gradeConflictCount, 0),
+        gradeClashes: plan.flatMap(option => option.gradeClashes)
+      }));
+    }
+    return { planCount: plans.count, getPlans, rejected: Array.from(rejected.values()), warnings };
   }
 
   return { solve, dateNumber, normalizeTeacher };
@@ -556,6 +602,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   const { records: baseRecords } = JSON.parse(recordData.textContent);
   const sharedApi = recordData.dataset.sharedApi;
   const teamStorageKey = 'puhui-team-code-v1';
+  const plansPerPage = 12;
   const $ = id => document.getElementById(id);
   const form = $('schedule-form');
   const formSegments = $('segments');
@@ -568,7 +615,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   let submissionNumber = 0;
   let teamCode = '';
   const grades = ['初一', '初二', '初三', '高一', '高二', '高三'];
-  const state = { result: null, selected: 0, week: 0, period: periods.find(item => item.name === '寒假') ?? periods[0], month: '', drafts: [], storageIssue: false };
+  const state = { result: null, plan: null, planPage: 1, week: 0, period: periods.find(item => item.name === '寒假') ?? periods[0], month: '', drafts: [], storageIssue: false };
 
   function make(tag, text, className) {
     const element = document.createElement(tag);
@@ -754,7 +801,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
 
   function renderWeek() {
     const result = state.result;
-    const plan = result.plans[state.selected];
+    const plan = state.plan;
     const days = Array.from({ length: 7 }, (_, i) => formatDateNumber(state.week + i));
     $('week-range').textContent = `${days[0]} 至 ${days[6]}`;
     const proposed = plan.segments.flatMap((sessions, index) => sessions.map(session => ({ ...session, segment: result.segments[index].name, proposed: true })));
@@ -777,10 +824,9 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     $('next-week').disabled = state.week >= weekStart(proposed.at(-1).date);
   }
 
-  function selectPlan(index, moveToResults) {
-    state.selected = index;
+  function selectPlan(plan, index) {
+    state.plan = plan;
     const result = state.result;
-    const plan = result.plans[index];
     for (const button of $('options').children) button.setAttribute('aria-pressed', String(Number(button.dataset.index) === index));
     state.week = weekStart(plan.segments[0][0].date);
     $('plan-sessions').replaceChildren(...plan.segments.map((sessions, position) => make('li', `${result.segments[position].name} · ${sessions.map(session => session.date).join('、')} · ${sessions[0].start}–${sessions[0].end}`)));
@@ -789,37 +835,57 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
     $('grade-overlap-list').replaceChildren(...plan.gradeClashes.map(item => make('li', `${item.date} ${item.start}–${item.end} · ${item.grade}${item.subject} · ${item.teacher}`)));
     $('confirm-error').hidden = true;
     renderWeek();
-    if (moveToResults) $('results-title').scrollIntoView({ block: 'nearest' });
   }
 
-  function renderResult() {
-    const { plans, rejected, warnings, segments, request } = state.result;
-    $('result-placeholder').hidden = true;
-    $('result-content').hidden = false;
-    $('plan-detail').hidden = !plans.length;
-    $('results-summary').textContent = plans.length ? `显示 ${plans.length} 套方案` : '没有可行方案';
+  function renderPlanPage(pageNumber) {
+    const { planCount, getPlans, segments } = state.result;
+    const pageCount = Math.ceil(planCount / plansPerPage);
+    const page = Math.min(pageCount, Math.max(1, Number.isInteger(pageNumber) ? pageNumber : state.planPage));
+    const offset = (page - 1) * plansPerPage;
+    const plans = getPlans(offset, plansPerPage);
+    state.planPage = page;
+    $('plan-pagination').hidden = pageCount < 2;
+    $('plan-page-number').value = page;
+    $('plan-page-number').max = pageCount;
+    $('plan-page-count').textContent = `共 ${pageCount.toLocaleString('zh-CN')} 页`;
+    $('prev-plan-page').disabled = page <= 1;
+    $('next-plan-page').disabled = page >= pageCount;
     const options = $('options');
     options.replaceChildren();
-    for (const [index, plan] of plans.entries()) {
+    for (const [position, plan] of plans.entries()) {
+      const index = offset + position;
       const button = make('button', undefined, 'candidate');
       button.type = 'button';
       button.dataset.index = index;
       button.append(make('strong', `方案 ${index + 1}`), make('span', plan.segments.map((sessions, position) => `${segments[position].name} ${sessions[0].date.slice(5)} ${sessions[0].start} 起`).join(' · ')));
       button.append(make('small', plan.gradeConflictCount ? `${plan.gradeConflictCount} 节同年级重叠` : '同年级无重叠', plan.gradeConflictCount ? 'has-clash' : undefined));
-      button.addEventListener('click', () => selectPlan(index, false));
+      button.addEventListener('click', () => selectPlan(plan, index));
       options.append(button);
     }
+    if (plans.length) selectPlan(plans[0], offset);
+  }
+
+  function renderResult() {
+    const { planCount, rejected, warnings, segments, request } = state.result;
+    $('result-placeholder').hidden = true;
+    $('result-content').hidden = false;
+    $('plan-detail').hidden = !planCount;
+    $('plan-pagination').hidden = true;
+    $('results-summary').textContent = planCount ? `共 ${planCount.toLocaleString('zh-CN')} 套方案` : '没有可行方案';
     const message = $('result-warning');
-    message.hidden = plans.length > 0;
+    message.hidden = planCount > 0;
     message.textContent = warnings.join(' ') || '两段在可用时段内无法按先后接起来，请调整阶段日期或缩短课次。';
     const conflictBlock = $('conflict-block');
     conflictBlock.hidden = rejected.length === 0;
-    conflictBlock.open = plans.length === 0 && rejected.length > 0;
+    conflictBlock.open = planCount === 0 && rejected.length > 0;
     $('conflict-heading').textContent = `查看已排除的冲突（${rejected.length} 条）`;
     $('conflicts').replaceChildren(...rejected.sort((left, right) => left.date.localeCompare(right.date) || left.start.localeCompare(right.start)).map(item => make('li', `${item.segment} · ${item.date} ${item.start}–${item.end} · ${item.grade}${item.subject} · ${item.teacher}（${Scheduler.normalizeTeacher(item.teacher) === Scheduler.normalizeTeacher(request.teacher) ? '老师冲突' : '同年级避让'}）`)));
     const total = segments.reduce((sum, segment) => sum + segment.count, 0);
     $('ranking').textContent = `${total} 节已逐节核对，优先推荐同年级重叠更少的方案。`;
-    if (plans.length) selectPlan(0, true);
+    if (planCount) {
+      renderPlanPage(1);
+      $('results-title').scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function setTeacherEntryMode(newTeacher) {
@@ -860,7 +926,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
 
   async function confirmPlan() {
     const result = state.result;
-    const plan = result?.plans[state.selected];
+    const plan = state.plan;
     const button = $('confirm-plan');
     if (!plan || button.disabled) return;
     const { request, segments } = result;
@@ -908,8 +974,8 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   }
 
   function saveDraft() {
-    const { request, plans, segments } = state.result;
-    const draft = { title: `${request.grade}${request.subject} · ${request.teacher}`, segments: plans[state.selected].segments.map((sessions, index) => ({ name: segments[index].name, sessions })) };
+    const { request, segments } = state.result;
+    const draft = { title: `${request.grade}${request.subject} · ${request.teacher}`, segments: state.plan.segments.map((sessions, index) => ({ name: segments[index].name, sessions })) };
     const key = JSON.stringify(draft);
     if (!state.drafts.some(item => JSON.stringify(item) === key)) state.drafts.unshift(draft);
     try {
@@ -1187,6 +1253,12 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   });
   $('prev-week').addEventListener('click', () => { state.week -= 7; renderWeek(); });
   $('next-week').addEventListener('click', () => { state.week += 7; renderWeek(); });
+  $('prev-plan-page').addEventListener('click', () => renderPlanPage(state.planPage - 1));
+  $('next-plan-page').addEventListener('click', () => renderPlanPage(state.planPage + 1));
+  $('plan-page-number').addEventListener('change', event => renderPlanPage(event.target.valueAsNumber));
+  $('plan-page-number').addEventListener('keydown', event => {
+    if (event.key === 'Enter') renderPlanPage(event.target.valueAsNumber);
+  });
   $('confirm-plan').addEventListener('click', confirmPlan);
   $('save-draft').addEventListener('click', saveDraft);
   $('example').addEventListener('click', fillExample);
@@ -1209,6 +1281,7 @@ if (typeof module !== 'undefined') module.exports = CourseCalendar;
   function invalidateResult() {
     if (!state.result) return;
     state.result = null;
+    state.plan = null;
     $('result-content').hidden = true;
     $('options').replaceChildren();
     $('result-placeholder').hidden = false;
